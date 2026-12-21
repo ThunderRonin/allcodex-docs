@@ -68,7 +68,7 @@ AllCodex bootstraps itself, but the owner signs in through the Portal:
 
 <Steps>
   <Step title="Core initialization">
-    Core starts with an empty data directory; a one-time setup creates its database (`POST /api/setup/new-document`) and sets its administrator password (`POST /set-password`). Use the same password as `ALLCODEX_PASSWORD` in AllKnower, and initialize Core before starting AllKnower.
+    Core starts with an empty data directory; a one-time setup creates its database (`POST /api/setup/new-document`) and auto-sets its administrator password from `ALLCODEX_BOOTSTRAP_PASSWORD`. Use the same password as `ALLCODEX_PASSWORD` in AllKnower, and initialize Core before starting AllKnower.
   </Step>
   <Step title="AllKnower startup">
     AllKnower checks if a default administrator exists. If not, it creates the owner account `default@allcodex.local` with the password from `ALLCODEX_PASSWORD` and records that user as the **owner** — the single principal authorized to call protected APIs. AllKnower then runs a loopback call to AllCodex Core's `/etapi/auth/login` with the same password, generates an ETAPI token, and stores it as an encrypted `UserIntegration` record in its Postgres database.

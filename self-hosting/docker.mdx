@@ -44,9 +44,10 @@ Configure Core to listen on port 8080:
 
 ```env /etc/allcodex/core.env
 TRILIUM_NETWORK_PORT=8080
+ALLCODEX_BOOTSTRAP_PASSWORD=<core-admin-password>
 ```
 
-Core's admin password is set once during the database initialization step below (`POST /set-password`), using the same value as `ALLCODEX_PASSWORD`.
+Core's admin password is auto-set from `ALLCODEX_BOOTSTRAP_PASSWORD` during the database initialization step below; use the same value as `ALLCODEX_PASSWORD` in AllKnower.
 
 ### AllKnower configuration (`allknower.env`)
 Provide database credentials, OpenRouter key, and encryption secrets:
@@ -95,16 +96,13 @@ Core needs a one-time database initialization before AllKnower can obtain its ET
 docker compose up -d postgres core
 ```
 
-Wait a few seconds for Core to become healthy, then create the database and set the admin password to the same value as `ALLCODEX_PASSWORD`:
+Wait a few seconds for Core to become healthy, then create the database:
 
 ```bash
 curl -X POST http://localhost:8080/api/setup/new-document
-curl -X POST http://localhost:8080/set-password \
-  -H "Content-Type: application/json" \
-  -d '{"password1":"<ALLCODEX_PASSWORD>","password2":"<ALLCODEX_PASSWORD>"}'
 ```
 
-The first call returns `204`; the second returns `{"success":true,"redirect":"login"}`.
+The call returns `204`. Core then auto-sets its admin password from `ALLCODEX_BOOTSTRAP_PASSWORD` during initialization (logged by `docker logs allcodex-core`).
 
 Then start the rest of the stack:
 
@@ -118,7 +116,7 @@ Verify that all four services are active and running:
 docker compose ps
 ```
 
-The list should show `allcodex-postgres`, `allcodex-core`, `allknower`, and `allcodex-portal` in the running state. AllKnower logs should include `ETAPI token obtained from Core`.
+The list should show `allcodex-postgres`, `allcodex-core`, `allknower`, and `allcodex-portal` in the running state. Core logs should include `Password auto-set from ALLCODEX_BOOTSTRAP_PASSWORD environment variable.` and AllKnower logs should include `ETAPI token obtained from Core`.
 
 ---
 

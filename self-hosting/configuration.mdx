@@ -17,8 +17,9 @@ These variables configure database paths, ports, and startup credentials.
 | `TRILIUM_DATA_DIR` | `/srv/allcodex/core-data` | Directory where SQLite files, backups, and configurations are stored. |
 | `USER_UID` | `999` | UID to run the server process as inside the container. |
 | `USER_GID` | `988` | GID to run the server process as inside the container. |
+| `ALLCODEX_BOOTSTRAP_PASSWORD` | (none) | Admin password applied once during the first database initialization if no password is set. Must match `ALLCODEX_PASSWORD` in AllKnower. |
 
-The Core admin password is set once during database initialization with `POST /set-password` (create the database first with `POST /api/setup/new-document`), using the same value as `ALLCODEX_PASSWORD` in AllKnower. Changing it later requires changing it inside Core and updating `ALLCODEX_PASSWORD`.
+Core's admin password is auto-set from `ALLCODEX_BOOTSTRAP_PASSWORD` during first-time database initialization (after `POST /api/setup/new-document`), using the same value as `ALLCODEX_PASSWORD` in AllKnower. Once a password exists the env var is ignored; changing it later requires changing it inside Core and updating `ALLCODEX_PASSWORD`.
 
 ---
 

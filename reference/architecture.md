@@ -537,7 +537,7 @@ Browser  POST /api/brain-dump  { text }
 On first start the ecosystem bootstraps its credentials; the owner then signs in through the Portal:
 
 **Stage 1: AllCodex Core initialization**
-Core starts with an empty data directory. A one-time setup creates the database (`POST /api/setup/new-document`) and sets the admin password (`POST /set-password`), which must match `ALLCODEX_PASSWORD` in AllKnower.
+Core starts with an empty data directory. A one-time setup creates the database (`POST /api/setup/new-document`) and auto-sets the admin password from `ALLCODEX_BOOTSTRAP_PASSWORD`, which must match `ALLCODEX_PASSWORD` in AllKnower.
 
 **Stage 2: AllKnower bootstrap**
 On startup, `runBootstrap()` executes (with retry logic — 6 attempts, 5s delay):
