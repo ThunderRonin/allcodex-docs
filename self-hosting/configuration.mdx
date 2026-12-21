@@ -104,7 +104,7 @@ These variables configure connections to backend services and secret handshakes.
 | :--- | :--- | :--- |
 | `PORT` | `3000` | Port the Next.js production server runs on. |
 | `ALLCODEX_URL` | `http://localhost:8080` | The private network URL of the running AllCodex Core container. |
-| `ALLKNOWER_URL` | `http://localhost:3001` | The private network URL of the running AllKnower container. Must match the origin of AllKnower's `BETTER_AUTH_URL`, otherwise login is rejected with `403 INVALID_ORIGIN`. |
+| `ALLKNOWER_URL` | `http://localhost:3001` | The private network URL of the running AllKnower container. For non-loopback deployments, must match the host of AllKnower's `BETTER_AUTH_URL`; otherwise login is rejected with `403 INVALID_ORIGIN`. Loopback aliases (`localhost`, `127.0.0.1`, `::1`) are accepted interchangeably. |
 | `PORTAL_INTERNAL_SECRET`| (none) | **Critical.** Must match `PORTAL_INTERNAL_SECRET` in AllKnower to authorize session cookies. |
 | `PORTAL_COOKIE_SECURE` | unset (secure in production) | Overrides the `Secure` attribute on Portal cookies: `true` or `false`. Set `false` for plain-HTTP self-hosting, `true` behind HTTPS. |
 | `NEXT_PUBLIC_PORTAL_URL`| `http://localhost:3000` | The public URL of the portal, used to generate player-facing share links. |
