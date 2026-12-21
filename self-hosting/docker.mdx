@@ -83,7 +83,7 @@ PORTAL_COOKIE_SECURE=false
 NEXT_PUBLIC_PORTAL_URL=http://localhost:3000
 ```
 
-`PORTAL_COOKIE_SECURE=false` is required to log in over plain HTTP; set it to `true` when the Portal is served behind HTTPS.
+`PORTAL_COOKIE_SECURE=false` is required to log in over plain HTTP; set it to `true` when the Portal is served behind HTTPS. `ALLKNOWER_URL` must use the same origin as AllKnower's `BETTER_AUTH_URL` (for example both `http://localhost:3001`); a mismatch such as `localhost` vs `127.0.0.1` is rejected with `403 INVALID_ORIGIN` at login.
 
 ---
 
