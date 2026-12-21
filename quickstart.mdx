@@ -159,9 +159,7 @@ This launches:
 On your first run, AllCodex performs an automatic boot-chain:
 1. **Core** has its database created and its admin password auto-set from `ALLCODEX_BOOTSTRAP_PASSWORD` in the setup step above.
 2. **AllKnower** registers the owner account `default@allcodex.local` with the password from `ALLCODEX_PASSWORD`, obtains an ETAPI security token from Core using that password, and encrypts it at rest. Check `docker logs allknower` for `ETAPI token obtained from Core`.
-3. **Portal** requires an owner session: opening [http://localhost:3000](http://localhost:3000) redirects you to `/login`.
-
-Sign in with:
+3. **Portal** requires an owner session: opening [http://localhost:3000](http://localhost:3000) shows the public landing page with an **Owner Login** button; protected pages redirect to `/login`. Sign in at `/login` with:
 
 - **Email:** `default@allcodex.local`
 - **Password:** the value of `ALLCODEX_PASSWORD` in `/etc/allcodex/allknower.env`
