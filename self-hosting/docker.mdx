@@ -40,14 +40,13 @@ sudo touch /etc/allcodex/core.env /etc/allcodex/allknower.env /etc/allcodex/port
 ```
 
 ### Core configuration (`core.env`)
-Configure Core to listen on port 8080 and set its initial admin password:
+Configure Core to listen on port 8080:
 
 ```env /etc/allcodex/core.env
 TRILIUM_NETWORK_PORT=8080
-ALLCODEX_BOOTSTRAP_PASSWORD=<core-admin-password>
 ```
 
-`ALLCODEX_BOOTSTRAP_PASSWORD` only applies while Core has no password yet; changing it later requires changing the password inside Core.
+Core's admin password is set once during the database initialization step below (`POST /set-password`), using the same value as `ALLCODEX_PASSWORD`.
 
 ### AllKnower configuration (`allknower.env`)
 Provide database credentials, OpenRouter key, and encryption secrets:
@@ -62,11 +61,11 @@ PORTAL_INTERNAL_SECRET=<random string, at least 16 characters>
 INTEGRATION_CREDENTIALS_KEY=<64-character hex string>
 OPENROUTER_API_KEY=<OpenRouter key or placeholder>
 ALLCODEX_URL=http://localhost:8080
-ALLCODEX_PASSWORD=<same value as ALLCODEX_BOOTSTRAP_PASSWORD>
+ALLCODEX_PASSWORD=<core-admin-password>
 LANCEDB_PATH=/srv/allcodex/knower-data/lancedb
 ```
 
-`OPENROUTER_API_KEY` is required by AllKnower's env schema (non-empty). Fully-local setups set any placeholder such as `local-only` and prefix every task model with `ollama/` or `local/`. `ALLCODEX_PASSWORD` must match Core's `ALLCODEX_BOOTSTRAP_PASSWORD`; AllKnower uses it to create the owner account and mint its Core ETAPI token.
+`OPENROUTER_API_KEY` is required by AllKnower's env schema (non-empty). Fully-local setups set any placeholder such as `local-only` and prefix every task model with `ollama/` or `local/`. `ALLCODEX_PASSWORD` is the Core admin password; AllKnower uses it to create the owner account and mint its Core ETAPI token.
 
 <Warning>
   The `INTEGRATION_CREDENTIALS_KEY` is a 32-byte key (represented as a 64-character hex string) used to encrypt your AllCodex ETAPI tokens at rest in the PostgreSQL database. **Keep this safe.**
@@ -88,9 +87,26 @@ NEXT_PUBLIC_PORTAL_URL=http://localhost:3000
 
 ---
 
-## 4. Starting the containers
+## 4. Initialize Core and start the stack
 
-Run the compose file to pull images and start the services:
+Core needs a one-time database initialization before AllKnower can obtain its ETAPI token. Start Postgres and Core first:
+
+```bash
+docker compose up -d postgres core
+```
+
+Wait a few seconds for Core to become healthy, then create the database and set the admin password to the same value as `ALLCODEX_PASSWORD`:
+
+```bash
+curl -X POST http://localhost:8080/api/setup/new-document
+curl -X POST http://localhost:8080/set-password \
+  -H "Content-Type: application/json" \
+  -d '{"password1":"<ALLCODEX_PASSWORD>","password2":"<ALLCODEX_PASSWORD>"}'
+```
+
+The first call returns `204`; the second returns `{"success":true,"redirect":"login"}`.
+
+Then start the rest of the stack:
 
 ```bash
 docker compose up -d
@@ -102,7 +118,7 @@ Verify that all four services are active and running:
 docker compose ps
 ```
 
-The list should show `allcodex-postgres`, `allcodex-core`, `allknower`, and `allcodex-portal` in the running state.
+The list should show `allcodex-postgres`, `allcodex-core`, `allknower`, and `allcodex-portal` in the running state. AllKnower logs should include `ETAPI token obtained from Core`.
 
 ---
 

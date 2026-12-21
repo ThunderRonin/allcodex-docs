@@ -15,9 +15,10 @@ These variables configure database paths, ports, and startup credentials.
 | :--- | :--- | :--- |
 | `TRILIUM_NETWORK_PORT` | `8080` | The port the Express HTTP server binds to on the host. `TRILIUM_PORT` also takes precedence when set. |
 | `TRILIUM_DATA_DIR` | `/srv/allcodex/core-data` | Directory where SQLite files, backups, and configurations are stored. |
-| `ALLCODEX_BOOTSTRAP_PASSWORD` | (none) | Initial admin password for the database (minimum 4 characters). Sets the password only while none is set; changing it later requires changing the password inside Core. |
 | `USER_UID` | `999` | UID to run the server process as inside the container. |
 | `USER_GID` | `988` | GID to run the server process as inside the container. |
+
+The Core admin password is set once during database initialization with `POST /set-password` (create the database first with `POST /api/setup/new-document`), using the same value as `ALLCODEX_PASSWORD` in AllKnower. Changing it later requires changing it inside Core and updating `ALLCODEX_PASSWORD`.
 
 ---
 
