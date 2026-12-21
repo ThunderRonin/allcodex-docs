@@ -46,6 +46,7 @@ These variables configure database models, connections, OpenRouter keys, and mod
 | `ALLCODEX_URL` | `http://localhost:8080` | URL of AllCodex Core's ETAPI. |
 | `ALLCODEX_PASSWORD` | (none) | Core admin password used during bootstrap to create the owner account and mint the ETAPI token. |
 | `ALLCODEX_ETAPI_TOKEN` | (empty) | Optional Core ETAPI token. Leave empty when `ALLCODEX_PASSWORD` is set — bootstrap mints and persists a token from Core. |
+| `TRUSTED_PROXIES` | (empty) | Comma-separated proxy IPs whose `X-Forwarded-For` header is trusted for client-IP rate limiting. Loopback (`127.0.0.1`, `::1`) is always trusted; set this when a reverse proxy (e.g. `172.18.0.2`) forwards client IPs to AllKnower. |
 
 ### Web push and email notifications
 
