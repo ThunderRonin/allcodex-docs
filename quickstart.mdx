@@ -13,12 +13,13 @@ This is the fastest path to running the full AllCodex ecosystem.
 
 ### Prerequisites
 
-- [Docker](https://docs.docker.com/get-docker/) installed.
-- An [OpenRouter API Key](https://openrouter.ai/) (required by AllKnower for parsing features).
+- A **Linux host or VPS** (Ubuntu/Debian recommended). The compose file uses host networking plus `/etc/allcodex` and `/srv/allcodex` paths, so Docker Desktop on macOS/Windows cannot run this stack.
+- [Docker](https://docs.docker.com/get-docker/) with the Compose plugin.
+- An [OpenRouter API Key](https://openrouter.ai/) (required by AllKnower's env schema). If you run every task on a local model (model names prefixed `ollama/` or `local/`), set any non-empty placeholder such as `local-only` instead.
 
 ### 1. Download the Docker Compose file
 
-Create a directory for AllCodex and download `docker-compose.yml`:
+Create a directory for AllCodex and download `docker-compose.yml` (it includes PostgreSQL, Core, AllKnower and Portal):
 
 ```bash
 mkdir allcodex-grimoire && cd allcodex-grimoire
@@ -27,17 +28,48 @@ curl -sSL https://raw.githubusercontent.com/ThunderRonin/allcodex-aio/main/docke
 
 ### 2. Configure environment variables
 
-Create the env directories and configuration files:
+Create the env directories and configuration files, then fill each file with the content shown:
 
 ```bash
-sudo mkdir -p /etc/allcodex
+sudo mkdir -p /etc/allcodex /srv/allcodex
 sudo touch /etc/allcodex/core.env /etc/allcodex/allknower.env /etc/allcodex/portal.env
 ```
 
-Add your `OPENROUTER_API_KEY` to `/etc/allcodex/allknower.env`:
+`/etc/allcodex/core.env`:
+
 ```env
-OPENROUTER_API_KEY=your_api_key_here
+TRILIUM_NETWORK_PORT=8080
+ALLCODEX_BOOTSTRAP_PASSWORD=<core-admin-password>
 ```
+
+`/etc/allcodex/allknower.env`:
+
+```env
+PORT=3001
+NODE_ENV=production
+DATABASE_URL=postgresql://allknower:allknower@localhost:5432/allknower?schema=public
+BETTER_AUTH_SECRET=<random string, at least 16 characters>
+BETTER_AUTH_URL=http://localhost:3001
+PORTAL_INTERNAL_SECRET=<random string, at least 16 characters>
+INTEGRATION_CREDENTIALS_KEY=<64-character hex string>
+OPENROUTER_API_KEY=<OpenRouter key or placeholder>
+ALLCODEX_URL=http://localhost:8080
+ALLCODEX_PASSWORD=<same value as ALLCODEX_BOOTSTRAP_PASSWORD>
+LANCEDB_PATH=/srv/allcodex/knower-data/lancedb
+```
+
+`/etc/allcodex/portal.env`:
+
+```env
+PORT=3000
+ALLCODEX_URL=http://localhost:8080
+ALLKNOWER_URL=http://localhost:3001
+PORTAL_INTERNAL_SECRET=<same value as in allknower.env>
+PORTAL_COOKIE_SECURE=false
+NEXT_PUBLIC_PORTAL_URL=http://localhost:3000
+```
+
+`PORTAL_COOKIE_SECURE=false` is required to log in over plain HTTP; set it to `true` when the Portal is served behind HTTPS. `ALLCODEX_BOOTSTRAP_PASSWORD` only applies while Core has no password yet — changing it later requires changing the password inside Core.
 
 ### 3. Launch the stack
 
@@ -104,14 +136,19 @@ This launches:
 
 ---
 
-## Zero-login auto-provisioning
+## First login
 
-On your very first run, AllCodex performs an automatic boot-chain:
-1. **Core** sets its admin password from environment configurations.
-2. **AllKnower** registers a default owner account, obtains an ETAPI security token from Core, and encrypts it at rest.
-3. **Portal** intercepts your first visit, retrieves the owner session, and logs you in.
+On your first run, AllCodex performs an automatic boot-chain:
+1. **Core** sets its admin password from `ALLCODEX_BOOTSTRAP_PASSWORD` while no password exists yet.
+2. **AllKnower** registers the owner account `default@allcodex.local` with the password from `ALLCODEX_PASSWORD`, obtains an ETAPI security token from Core using that password, and encrypts it at rest.
+3. **Portal** requires an owner session: opening [http://localhost:3000](http://localhost:3000) redirects you to `/login`.
 
-Open your browser to [http://localhost:3000](http://localhost:3000) to begin writing.
+Sign in with:
+
+- **Email:** `default@allcodex.local`
+- **Password:** the value of `ALLCODEX_PASSWORD` in `/etc/allcodex/allknower.env`
+
+Once signed in, you land in the Portal and can begin writing.
 
 ---
 

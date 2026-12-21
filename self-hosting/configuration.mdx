@@ -13,9 +13,9 @@ These variables configure database paths, ports, and startup credentials.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `PORT` | `8080` | The port the Express HTTP server binds to on the host. |
+| `TRILIUM_NETWORK_PORT` | `8080` | The port the Express HTTP server binds to on the host. `TRILIUM_PORT` also takes precedence when set. |
 | `TRILIUM_DATA_DIR` | `/srv/allcodex/core-data` | Directory where SQLite files, backups, and configurations are stored. |
-| `ALLCODEX_PASSWORD`| (none) | Startup password for the database. **Required** for zero-login auto-provisioning. |
+| `ALLCODEX_BOOTSTRAP_PASSWORD` | (none) | Initial admin password for the database (minimum 4 characters). Sets the password only while none is set; changing it later requires changing the password inside Core. |
 | `USER_UID` | `999` | UID to run the server process as inside the container. |
 | `USER_GID` | `988` | GID to run the server process as inside the container. |
 
@@ -30,16 +30,20 @@ These variables configure database models, connections, OpenRouter keys, and mod
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `PORT` | `3001` | The port the Elysia server binds to. |
+| `NODE_ENV` | `development` | `production` disables `/internal/auto-provision`, `/config/wipe` and `/usage/refresh-pricing`, and requires `INTEGRATION_CREDENTIALS_KEY` plus a `PORTAL_INTERNAL_SECRET` of at least 16 characters. Use `production` for Docker deployments. |
 | `DATABASE_URL` | (none) | PostgreSQL connection URI for Prisma (accounts, history, and budgets). |
-| `LANCE_DB_PATH` | `/srv/allcodex/knower-data/lancedb` | Directory where LanceDB vector and FTS tables are persisted. |
-| `OPENROUTER_API_KEY`| (none) | Your OpenRouter API Key. |
+| `LANCEDB_PATH` | `./data/lancedb` | Directory where LanceDB vector and FTS tables are persisted. Set `/srv/allcodex/knower-data/lancedb` in Docker. |
+| `OPENROUTER_API_KEY`| (none) | Your OpenRouter API Key. Required non-empty by the env schema; set any placeholder for fully-local setups. |
 | `OPENROUTER_BASE_URL`| `https://openrouter.ai/api/v1` | Custom OpenRouter API base endpoint. |
 | `LOCAL_PROVIDER_BASE_URL`| `http://localhost:11434/v1` | OpenAI-compatible base URL for a local model server (Ollama, LM Studio, etc.). |
 | `LOCAL_PROVIDER_API_KEY`| `ollama` | API key for the local provider. Most local servers accept any non-empty value. |
-| `PORTAL_INTERNAL_SECRET`| (none) | A secure, random token shared with the Portal to verify auto-provisioning. |
+| `PORTAL_INTERNAL_SECRET`| (none) | A secure, random token shared with the Portal to authorize internal credential lookups. Must be at least 16 characters in production. |
 | `BETTER_AUTH_SECRET` | (none) | Secret used by better-auth to sign cookies and tokens. Must be $\ge 16$ characters in production. |
 | `BETTER_AUTH_URL` | `http://localhost:3001` | The canonical URL of the AllKnower auth server. |
 | `INTEGRATION_CREDENTIALS_KEY`| (none) | **Critical in production.** A 32-byte key (represented as a 64-character hex string) that encrypts database credentials at rest. |
+| `ALLCODEX_URL` | `http://localhost:8080` | URL of AllCodex Core's ETAPI. |
+| `ALLCODEX_PASSWORD` | (none) | Core admin password used during bootstrap to create the owner account and mint the ETAPI token. |
+| `ALLCODEX_ETAPI_TOKEN` | (empty) | Optional Core ETAPI token. Leave empty when `ALLCODEX_PASSWORD` is set — bootstrap mints and persists a token from Core. |
 
 ### Web push and email notifications
 
@@ -100,6 +104,7 @@ These variables configure connections to backend services and secret handshakes.
 | `ALLCODEX_URL` | `http://localhost:8080` | The private network URL of the running AllCodex Core container. |
 | `ALLKNOWER_URL` | `http://localhost:3001` | The private network URL of the running AllKnower container. |
 | `PORTAL_INTERNAL_SECRET`| (none) | **Critical.** Must match `PORTAL_INTERNAL_SECRET` in AllKnower to authorize session cookies. |
+| `PORTAL_COOKIE_SECURE` | unset (secure in production) | Overrides the `Secure` attribute on Portal cookies: `true` or `false`. Set `false` for plain-HTTP self-hosting, `true` behind HTTPS. |
 | `NEXT_PUBLIC_PORTAL_URL`| `http://localhost:3000` | The public URL of the portal, used to generate player-facing share links. |
 | `LORE_ROOT_NOTE_ID` | (none) | System fallback default root lore note ID. |
 | `ALLCODEX_ETAPI_TOKEN`| (none) | System fallback token for Core database connections. |

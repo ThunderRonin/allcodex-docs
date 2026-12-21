@@ -1,6 +1,6 @@
 ---
 title: "Portal API Proxy"
-description: "Reference for the AllCodex Portal Next.js API proxy routes, covering credential flow, ETAPI forwarding, AllKnower endpoints, and zero-login provisioning."
+description: "Reference for the AllCodex Portal Next.js API proxy routes, covering credential flow, ETAPI forwarding, AllKnower endpoints, and owner login."
 ---
 
 The Portal acts as a Backend for Frontend (BFF) proxy. The browser does not communicate directly with the database (AllCodex Core) or the parsing brain (AllKnower). It sends requests to `/api/*` on the Portal, which parses authentication cookies server-side and forwards requests to private backends.
@@ -20,9 +20,9 @@ Browser  →  POST /api/auth/login or /api/config/allknower-login  (AllKnower: e
               are resolved server-side per-user by AllKnower
 ```
 
-<Warning>
-  **Zero-login auto-provisioning**: In dev/zero-login deployments, the auto-provisioning middleware sets the AllKnower token cookie, and Core credentials are bootstrapped into the default user's `UserIntegration` — so neither step above is required for the first user.
-</Warning>
+<Note>
+  **First login**: the Portal requires an owner session. Unauthenticated requests redirect to `/login`; signing in posts to `/api/auth/login`, which authenticates against AllKnower and sets the `allknower_url` and `allknower_token` HTTP-only cookies. Core credentials are bootstrapped into the owner's `UserIntegration` during AllKnower startup.
+</Note>
 
 ---
 

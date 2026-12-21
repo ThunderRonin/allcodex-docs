@@ -215,7 +215,7 @@ All parser and embedding calls go through OpenRouter. Each task has a configurab
 | `POST` | `/setup/seed-templates` | Create lore templates in AllCodex |
 | `POST` | `/config/allcodex` | Persist AllCodex URL/token in AllKnower app config |
 | `GET/POST/DELETE` | `/integrations/allcodex` | Manage per-user encrypted AllCodex ETAPI credentials |
-| `POST` | `/internal/auto-provision` | Create session for first user (Portal middleware only, requires `X-Portal-Internal-Secret`) |
+| `POST` | `/internal/auto-provision` | Create session for first user (dev-only; returns 404 when `NODE_ENV=production`; not used by Portal) |
 | `GET` | `/notifications/vapid-public-key` | Web-push VAPID public key |
 | `POST` | `/notifications` | Subscribe a browser push endpoint |
 | `DELETE` | `/notifications` | Unsubscribe a push endpoint |
@@ -287,7 +287,7 @@ Browser  ->  Next.js API Route (server-side)  ->  AllCodex ETAPI
                                                ->  AllKnower API
 ```
 
-The AllKnower Bearer token is stored in an HTTP-only cookie (set on login/register or by the auto-provision middleware). Core ETAPI credentials are **not** held in a browser cookie — they are stored per-user (encrypted) inside AllKnower as a `UserIntegration` and resolved server-side via `getEtapiCreds()` (`resolveAllCodexCredentials`). In non-production, both fall back to environment variables in `.env.local`. The browser never sees ETAPI tokens or AllKnower Bearer tokens.
+The AllKnower Bearer token is stored in an HTTP-only cookie (set on login/register). Core ETAPI credentials are **not** held in a browser cookie — they are stored per-user (encrypted) inside AllKnower as a `UserIntegration` and resolved server-side via `getEtapiCreds()` (`resolveAllCodexCredentials`). In non-production, both fall back to environment variables in `.env.local`. The browser never sees ETAPI tokens or AllKnower Bearer tokens.
 
 Two server-side client libraries handle the calls:
 - `lib/etapi-server.ts`: wraps AllCodex ETAPI (searchNotes, getNote, createNote, etc.)
@@ -532,12 +532,12 @@ Browser  POST /api/brain-dump  { text }
   <- Result returned to browser
 ```
 
-### 10.5 Zero-Login Auto-Provisioning
+### 10.5 Bootstrap and Owner Login
 
-In development (and single-user deployments), the ecosystem auto-provisions all credentials so the first browser visit works with zero manual setup:
+On first start the ecosystem bootstraps its credentials; the owner then signs in through the Portal:
 
 **Stage 1: AllCodex Core password**
-AllCodex Core reads `ALLCODEX_PASSWORD` from env at startup. If set, it becomes the admin password (replaces any existing password on boot).
+While Core has no password set, it sets the admin password from `ALLCODEX_BOOTSTRAP_PASSWORD` at startup (once a password exists, the variable is ignored).
 
 **Stage 2: AllKnower bootstrap**
 On startup, `runBootstrap()` executes (with retry logic — 6 attempts, 5s delay):
@@ -556,19 +556,18 @@ AllKnower startup (src/bootstrap/index.ts)
      -> Upserts encrypted UserIntegration for the bootstrap user
 ```
 
-**Stage 3: Portal middleware auto-provision**
+**Stage 3: Portal owner login**
 
 ```
 Browser request → Portal middleware (middleware.ts)
   -> Check for allknower_token cookie
-  -> If absent: POST <ALLKNOWER_URL>/internal/auto-provision
-     <- AllKnower creates/reuses a session for the first user
-     <- Returns { token, url }
+  -> If absent: redirect to /login (API requests receive 401 LOGIN_REQUIRED)
+  -> /login posts to /api/auth/login → AllKnower POST /api/auth/sign-in/email
   -> Sets allknower_token + allknower_url as HTTP-only cookies
   -> Next request: cookie present → middleware is a no-op
 ```
 
-The middleware has a 30s cooldown cookie (`_ak_provision_attempted`) to prevent retry storms if AllKnower is unavailable.
+`/internal/auto-provision` exists in AllKnower but returns 404 when `NODE_ENV=production`, and the Portal does not call it.
 
 **Important:** The bootstrap creates a `UserIntegration` only for the first (bootstrap) user. Additional users who register via the Portal Settings page must manually connect their AllCodex credentials, or an admin must provision their integration.
 
@@ -740,7 +739,7 @@ src/
     import.ts           POST /import/system-pack, POST /import/azgaar/preview, POST /import/azgaar, GET /import/azgaar/preview (stub)
     config.ts           POST /config/allcodex
     integrations.ts     GET/POST/DELETE /integrations/allcodex (per-user credential CRUD) + internal integrations route
-    auto-provision.ts   POST /internal/auto-provision (Portal middleware, requires X-Portal-Internal-Secret)
+    auto-provision.ts   POST /internal/auto-provision (dev-only; 404 when NODE_ENV=production; unused by Portal)
   relationships/
     mapping.ts          RELATIONSHIP_TYPE_TO_CORE_NAME (17 canonical types → ~rel* Core relation names)
   types/
@@ -849,8 +848,7 @@ app/
     config/                   Credential storage/retrieval (cookies), portal settings
     config/portal/            Portal-specific UI settings (lore root note ID)
 
-middleware.ts               Auto-provision middleware: on first visit, calls AllKnower /internal/auto-provision
-                             to obtain session token, sets allknower_token + allknower_url cookies
+middleware.ts               Auth middleware: redirects unauthenticated requests to /login
 
 lib/
   etapi-server.ts         Server-side AllCodex ETAPI client (notes, attributes, branches, search — 16 functions)
@@ -925,13 +923,15 @@ BlockNote (LoreEditor.tsx)
 
 ### Credential flow
 
-**Auto-provisioning (default for first visit):**
+**Owner login (default for first visit):**
 ```
 First browser request -> Portal middleware (middleware.ts)
   -> No allknower_token cookie found
-  -> POST <ALLKNOWER_URL>/internal/auto-provision (X-Portal-Internal-Secret header)
-  <- { token, url }
-  -> Sets HTTP-only cookies: allknower_token, allknower_url
+  -> Redirect to /login
+  -> Login form posts to /api/auth/login
+       -> Next.js calls POST <url>/api/auth/sign-in/email
+       <- better-auth returns { token, user }
+       -> Sets HTTP-only cookies: allknower_url, allknower_token
   -> All subsequent requests: cookie present, middleware is no-op
 ```
 

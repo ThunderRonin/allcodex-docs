@@ -13,11 +13,11 @@ Before deploying AllCodex, ensure your host environment meets the following spec
 
 | Requirement | Recommended | Minimum | Notes |
 | :--- | :--- | :--- | :--- |
-| **Operating System**| Linux (Ubuntu/Debian) | macOS / Windows | Docker runs with optimal stability on native Linux. |
+| **Operating System**| Linux (Ubuntu/Debian) | Linux host or VPS | Docker runs with optimal stability on native Linux. The compose stack uses host networking plus `/etc/allcodex` and `/srv/allcodex` paths, so Docker Desktop on macOS/Windows is not supported. |
 | **CPU** | 2 Cores | 1 Core | Vector search and AI parsing require light compute. |
 | **RAM** | 4 GB | 2 GB | Headless Trilium (Core) caches notes in-memory. |
 | **Disk Space** | 10 GB | 2 GB | Dependent on map uploads and database size. |
-| **API Keys** | OpenRouter API Key | OpenRouter API Key | Required by AllKnower for parser and embeddings. |
+| **API Keys** | OpenRouter API Key | OpenRouter API Key | `OPENROUTER_API_KEY` is required by AllKnower's env schema (non-empty). Fully-local setups set any placeholder and prefix every task model with `ollama/` or `local/`. |
 
 ---
 
@@ -41,6 +41,8 @@ AllCodex persists data in three locations. In our Docker Compose configuration, 
 │   ├── document-backups/     # Scheduled note backups
 │   ├── my-database.db        # The primary SQLite database file
 │   └── config.json           # User options and editor themes
+│
+├── postgres-data/            # PostgreSQL data (AllKnower sessions, budgets, history)
 │
 └── knower-data/              # AllKnower databases
     └── lancedb/              # On-disk Vector embeddings database

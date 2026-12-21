@@ -3,93 +3,36 @@ title: "Docker Compose Deployment"
 description: "Step-by-step Docker Compose deployment for the full AllCodex stack including PostgreSQL, persistent volumes, and host networking for production self-hosting."
 ---
 
-Deploying AllCodex via Docker Compose is the recommended method for production self-hosting. It runs the three services in isolated containers while mapping their data folders and network interfaces to the host.
+Deploying AllCodex via Docker Compose is the recommended method for production self-hosting. It runs the stack in isolated containers while mapping their data folders and network interfaces to the host.
 
 ---
 
 ## 1. Prerequisites and dependencies
 
 Before you begin, ensure you have the following installed on your host:
+- A **Linux host or VPS** (Ubuntu/Debian recommended). The compose file uses host networking plus `/etc/allcodex` and `/srv/allcodex` paths, so Docker Desktop on macOS/Windows cannot run this stack.
 - [Docker](https://docs.docker.com/get-docker/) and the Compose plugin.
-- **PostgreSQL database**: AllKnower (the parser backend) uses PostgreSQL to store user sessions, histories, and usage budgets.
-  1. Connect to an existing PostgreSQL instance running on your host machine.
-  2. Use the self-contained compose file below to run PostgreSQL in a container alongside the AllCodex services.
+- **Free port `5432` on the host**: the compose file includes a PostgreSQL container bound to `5432`. Stop any host PostgreSQL instance, or change `POSTGRES_USER`/`POSTGRES_PASSWORD`/`POSTGRES_DB` in the compose file and `DATABASE_URL` in `allknower.env` together.
 
 ---
 
 ## 2. Docker Compose configuration
 
-Create a folder for your deployment and configure the `docker-compose.yml` file.
+Create a folder for your deployment and download the repository compose file:
 
 ```bash
 mkdir -p allcodex-grimoire
 cd allcodex-grimoire
+curl -sSL https://raw.githubusercontent.com/ThunderRonin/allcodex-aio/main/docker-compose.yml -o docker-compose.yml
 ```
 
-### Self-contained deployment (includes PostgreSQL)
-
-This configuration includes a PostgreSQL container. The services use `network_mode: host` to share the host's network, binding the database to port `5432` on localhost.
-
-```yaml docker-compose.yml
-version: '3.8'
-
-services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: allcodex-postgres
-    restart: unless-stopped
-    network_mode: host
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=allknower
-    volumes:
-      - /srv/allcodex/postgres-data:/var/lib/postgresql/data
-
-  core:
-    image: ghcr.io/thunderronin/allcodex-core:dev
-    container_name: allcodex-core
-    restart: unless-stopped
-    network_mode: host
-    environment:
-      - TRILIUM_DATA_DIR=/srv/allcodex/core-data
-      - USER_UID=999
-      - USER_GID=988
-    env_file:
-      - /etc/allcodex/core.env
-    volumes:
-      - /srv/allcodex:/srv/allcodex
-    depends_on:
-      - postgres
-
-  knower:
-    image: ghcr.io/thunderronin/allknower:dev
-    container_name: allknower
-    restart: unless-stopped
-    network_mode: host
-    env_file:
-      - /etc/allcodex/allknower.env
-    volumes:
-      - /srv/allcodex:/srv/allcodex
-    depends_on:
-      - postgres
-
-  portal:
-    image: ghcr.io/thunderronin/allcodex-portal:dev
-    container_name: allcodex-portal
-    restart: unless-stopped
-    network_mode: host
-    env_file:
-      - /etc/allcodex/portal.env
-    depends_on:
-      - knower
-```
+The compose file defines four services on host networking: `postgres` (PostgreSQL 17), `core` (AllCodex Core), `knower` (AllKnower) and `portal` (AllCodex Portal). AllKnower waits for Postgres to become healthy, and the Portal waits for AllKnower.
 
 ---
 
 ## 3. Creating environment files
 
-AllCodex reads configurations from environment files located in `/etc/allcodex/` on your host server. Create the directory and touch the config files:
+AllCodex reads configurations from environment files located in `/etc/allcodex/` on your host server. Create the directories and touch the config files:
 
 ```bash
 sudo mkdir -p /etc/allcodex /srv/allcodex
@@ -97,27 +40,33 @@ sudo touch /etc/allcodex/core.env /etc/allcodex/allknower.env /etc/allcodex/port
 ```
 
 ### Core configuration (`core.env`)
-Configure Core to listen on port 8080:
+Configure Core to listen on port 8080 and set its initial admin password:
 
 ```env /etc/allcodex/core.env
-PORT=8080
-ALLCODEX_PASSWORD=your_secure_db_admin_password
+TRILIUM_NETWORK_PORT=8080
+ALLCODEX_BOOTSTRAP_PASSWORD=<core-admin-password>
 ```
+
+`ALLCODEX_BOOTSTRAP_PASSWORD` only applies while Core has no password yet; changing it later requires changing the password inside Core.
 
 ### AllKnower configuration (`allknower.env`)
 Provide database credentials, OpenRouter key, and encryption secrets:
 
 ```env /etc/allcodex/allknower.env
 PORT=3001
-# Connects to the local postgres container on port 5432
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/allknower?schema=public
-OPENROUTER_API_KEY=your_openrouter_api_key
-
-# Secrets for user authentication and token encryption
-BETTER_AUTH_SECRET=generate_a_random_32_character_string_here
-PORTAL_INTERNAL_SECRET=generate_a_long_random_string_here
-INTEGRATION_CREDENTIALS_KEY=generate_a_64_character_hexadecimal_string_here
+NODE_ENV=production
+DATABASE_URL=postgresql://allknower:allknower@localhost:5432/allknower?schema=public
+BETTER_AUTH_SECRET=<random string, at least 16 characters>
+BETTER_AUTH_URL=http://localhost:3001
+PORTAL_INTERNAL_SECRET=<random string, at least 16 characters>
+INTEGRATION_CREDENTIALS_KEY=<64-character hex string>
+OPENROUTER_API_KEY=<OpenRouter key or placeholder>
+ALLCODEX_URL=http://localhost:8080
+ALLCODEX_PASSWORD=<same value as ALLCODEX_BOOTSTRAP_PASSWORD>
+LANCEDB_PATH=/srv/allcodex/knower-data/lancedb
 ```
+
+`OPENROUTER_API_KEY` is required by AllKnower's env schema (non-empty). Fully-local setups set any placeholder such as `local-only` and prefix every task model with `ollama/` or `local/`. `ALLCODEX_PASSWORD` must match Core's `ALLCODEX_BOOTSTRAP_PASSWORD`; AllKnower uses it to create the owner account and mint its Core ETAPI token.
 
 <Warning>
   The `INTEGRATION_CREDENTIALS_KEY` is a 32-byte key (represented as a 64-character hex string) used to encrypt your AllCodex ETAPI tokens at rest in the PostgreSQL database. **Keep this safe.**
@@ -130,8 +79,12 @@ Configure the Portal to point to the backend services:
 PORT=3000
 ALLCODEX_URL=http://localhost:8080
 ALLKNOWER_URL=http://localhost:3001
-PORTAL_INTERNAL_SECRET=must_match_the_allknower_internal_secret_above
+PORTAL_INTERNAL_SECRET=<same value as in allknower.env>
+PORTAL_COOKIE_SECURE=false
+NEXT_PUBLIC_PORTAL_URL=http://localhost:3000
 ```
+
+`PORTAL_COOKIE_SECURE=false` is required to log in over plain HTTP; set it to `true` when the Portal is served behind HTTPS.
 
 ---
 
@@ -149,9 +102,19 @@ Verify that all four services are active and running:
 docker compose ps
 ```
 
+The list should show `allcodex-postgres`, `allcodex-core`, `allknower`, and `allcodex-portal` in the running state.
+
 ---
 
-## 5. Checking logs
+## 5. First login
+
+On first start, AllKnower creates the owner account `default@allcodex.local` with the password from `ALLCODEX_PASSWORD` and mints its Core ETAPI token using the same password.
+
+Open `http://localhost:3000`; the Portal redirects you to `/login`. Sign in with `default@allcodex.local` and the `ALLCODEX_PASSWORD` value from `/etc/allcodex/allknower.env`.
+
+---
+
+## 6. Checking logs
 
 Check container logs to troubleshoot issues:
 

@@ -42,7 +42,7 @@ Browser  →  POST /api/auth/login or /api/config/allknower-login  (AllKnower: e
               are resolved server-side per-user by AllKnower
 ```
 
-> **Note:** In zero-login/dev deployments, the auto-provisioning middleware sets the AllKnower token cookie, and Core credentials are bootstrapped into the default user's `UserIntegration`. Neither step is required for the first user. `getEtapiCreds()` resolves Core credentials per-user via AllKnower (`resolveAllCodexCredentials`, using the AllKnower token + `PORTAL_INTERNAL_SECRET`); in non-production it falls back to the `ALLCODEX_URL` / `ALLCODEX_ETAPI_TOKEN` env vars. There is no `allcodex_token` browser cookie in the v1 flow.
+> **Note:** The Portal requires an owner session: unauthenticated requests redirect to `/login`, and signing in posts to `/api/auth/login` before any `/api/*` call succeeds. During AllKnower startup, Core credentials are bootstrapped into the default user's `UserIntegration`. `getEtapiCreds()` resolves Core credentials per-user via AllKnower (`resolveAllCodexCredentials`, using the AllKnower token + `PORTAL_INTERNAL_SECRET`); in non-production it falls back to the `ALLCODEX_URL` / `ALLCODEX_ETAPI_TOKEN` env vars. There is no `allcodex_token` browser cookie in the v1 flow.
 
 ---
 
